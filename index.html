@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Happy New Year 2027 // Cyber Christmas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Three.js & OrbitControls через CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --red: #c98695;
+      --purple: #a38ec7;
+      --green: #6ca693;
+      --gold: #d9bd82;
+      --blue: #7ba3c4;
+      --bg-dark: #020308;
+      --glass: rgba(6, 8, 16, 0.86);
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: #f1f5f9;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-image:
+        radial-gradient(circle at 50% 52%, rgba(18, 42, 38, 0.28), transparent 46%),
+        radial-gradient(circle at 50% 18%, rgba(36, 28, 56, 0.18), transparent 52%),
+        radial-gradient(circle at 50% 90%, rgba(10, 18, 30, 0.3), transparent 56%);
+    }
+
+    #tree-bg-glow {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 2s ease;
+      background:
+        radial-gradient(ellipse 36% 50% at 50% 52%, rgba(62, 108, 96, 0.14), transparent 72%),
+        radial-gradient(ellipse 24% 34% at 50% 42%, rgba(190, 160, 105, 0.08), transparent 72%);
+      will-change: opacity;
+    }
+
+    #tree-bg-glow.visible {
+      opacity: 1;
+    }
+
+    #ambient-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    #three-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 2;
+      opacity: 0;
+      transform: scale(0.94);
+      transition: opacity 2s cubic-bezier(0.22, 1, 0.36, 1), transform 2s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+
+    #three-container.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Экран обратного отсчёта */
+    #countdown-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      background: rgba(2, 3, 8, 0.72);
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+
+    #countdown-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Экран-заставка «Наши воспоминания» с эффектом печати */
+    #intro-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 45%, rgba(12, 16, 28, 0.95), rgba(2, 3, 8, 0.98));
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 1.2s ease, visibility 1.2s ease;
+    }
+
+    #intro-screen.visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .intro-quote-wrap {
+      max-width: 620px;
+      min-height: 112px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 34px;
+    }
+
+    .intro-quote {
+      font-size: clamp(1.15rem, 3.2vw, 1.68rem);
+      font-weight: 300;
+      line-height: 1.7;
+      color: #e2e8f0;
+      letter-spacing: 0.015em;
+      text-shadow: 0 2px 20px rgba(0, 0, 0, 0.75);
+      white-space: pre-line;
+    }
+
+    .typing-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.15em;
+      background: var(--gold);
+      margin-left: 4px;
+      vertical-align: -0.16em;
+      animation: blinkCursor 0.85s steps(1) infinite;
+    }
+
+    .typing-cursor.hidden {
+      opacity: 0;
+      animation: none;
+    }
+
+    @keyframes blinkCursor {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    .intro-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.84rem, 2.2vw, 0.94rem);
+      padding: 14px 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(217, 189, 130, 0.45);
+      background: rgba(217, 189, 130, 0.08);
+      color: #f8fafc;
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.9s ease, transform 0.9s ease, background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+      box-shadow: 0 0 24px rgba(217, 189, 130, 0.1);
+    }
+
+    .intro-btn.ready {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .intro-btn:hover {
+      background: rgba(217, 189, 130, 0.18);
+      border-color: var(--gold);
+      box-shadow: 0 0 32px rgba(217, 189, 130, 0.24);
+      transform: translateY(-2px);
+    }
+
+    .badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold);
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(217, 189, 130, 0.28);
+      background: rgba(217, 189, 130, 0.06);
+      margin-bottom: 18px;
+    }
+
+    .countdown-title {
+      font-size: clamp(2rem, 6vw, 4rem);
+      font-weight: 700;
+      line-height: 1.1;
+      margin-bottom: 10px;
+      background: linear-gradient(90deg, var(--red), var(--gold), var(--green), var(--blue), var(--purple));
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: gradientShift 10s linear infinite;
+    }
+
+    @keyframes gradientShift {
+      to { background-position: 200% center; }
+    }
+
+    .countdown-subtitle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.85rem, 2.2vw, 1.02rem);
+      color: #94a3b8;
+      margin-bottom: 34px;
+    }
+
+    .timer-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(68px, 118px));
+      gap: clamp(10px, 2.5vw, 20px);
+      width: 100%;
+      max-width: 560px;
+      justify-content: center;
+    }
+
+    .time-card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: clamp(14px, 3vw, 22px) 8px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .time-card::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      opacity: 0.72;
+    }
+
+    .time-card:nth-child(1)::before { background: var(--red); }
+    .time-card:nth-child(2)::before { background: var(--purple); }
+    .time-card:nth-child(3)::before { background: var(--green); }
+    .time-card:nth-child(4)::before { background: var(--blue); }
+
+    .time-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(1.7rem, 5vw, 2.8rem);
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .time-label {
+      font-size: clamp(0.68rem, 1.8vw, 0.8rem);
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-top: 6px;
+    }
+
+    .timezone-note {
+      margin-top: 26px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+
+    /* Кнопка «Для админа» */
+    #admin-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 30;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(163, 142, 199, 0.3);
+      background: rgba(6, 8, 16, 0.88);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    #admin-btn:hover {
+      background: rgba(163, 142, 199, 0.16);
+      border-color: var(--purple);
+      transform: translateY(-1px);
+    }
+
+    /* Верхний заголовок для главной сцены */
+    #scene-hud {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      right: 120px;
+      z-index: 15;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 1.2s ease;
+    }
+
+    #scene-hud.visible {
+      opacity: 1;
+    }
+
+    .hud-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.92rem, 2.5vw, 1.22rem);
+      font-weight: 700;
+      color: #f1f5f9;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    }
+
+    .hud-hint {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 640px) {
+      #scene-hud {
+        top: 14px;
+        left: 14px;
+        right: 112px;
+      }
+      .hud-hint { font-size: 0.72rem; }
+      #admin-btn {
+        top: 14px;
+        right: 14px;
+        padding: 8px 12px;
+        font-size: 0.7rem;
+      }
+    }
+
+    /* Субтитры 24/7 с пожеланиями */
+    #wish-subtitles {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 16;
+      width: min(88vw, 640px);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 1.2s ease;
+    }
+
+    #wish-subtitles.visible {
+      opacity: 1;
+    }
+
+    .wish-sub-text {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.75rem, 2vw, 0.88rem);
+      color: rgba(241, 245, 249, 0.9);
+      background: rgba(4, 6, 12, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 7px 16px;
+      border-radius: 999px;
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+
+    .wish-sub-text.fading {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    /* Левая нижняя панель управления ёлкой */
+    #scene-actions {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1.2s ease;
+    }
+
+    #scene-actions.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Правый нижний микшер громкости */
+    #music-panel {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(108, 166, 147, 0.24);
+      background: rgba(6, 8, 16, 0.88);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    #music-panel.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #music-status {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    #volume-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 66px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+
+    #volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--green);
+      cursor: pointer;
+    }
+
+    #volume-slider::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 50%;
+      background: var(--green);
+      cursor: pointer;
+    }
+
+    .ctrl-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(6, 8, 16, 0.88);
+      color: #e2e8f0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.25s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--green);
+      transform: translateY(-1px);
+    }
+
+    .ctrl-btn.active {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .ctrl-btn.gold:hover {
+      border-color: var(--gold);
+    }
+
+    @media (max-width: 640px) {
+      #wish-subtitles {
+        bottom: 68px;
+        width: 92vw;
+      }
+      .wish-sub-text {
+        border-radius: 16px;
+        padding: 7px 14px;
+        font-size: 0.74rem;
+      }
+      #scene-actions { bottom: 14px; left: 14px; }
+      #music-panel {
+        bottom: 14px;
+        right: 14px;
+        padding: 7px 11px;
+        gap: 8px;
+      }
+      #music-status { font-size: 0.68rem; }
+      #volume-slider { width: 52px; }
+      .ctrl-btn { padding: 9px 12px; font-size: 0.74rem; }
+      .ctrl-label-hide-sm { display: none; }
+    }
+
+    /* Модальное окно фотографии */
+    #photo-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(1, 2, 6, 0.9);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+
+    #photo-modal.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-card {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      border-radius: 24px;
+      background: rgba(7, 9, 18, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 18px;
+      box-shadow:
+        0 24px 70px rgba(0, 0, 0, 0.85),
+        0 0 26px var(--modal-glow, rgba(163, 142, 199, 0.2));
+      transform: scale(0.94) translateY(10px);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #photo-modal.open .modal-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(4, 6, 12, 0.9);
+      color: #fff;
+      font-size: 1.2rem;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.2s ease;
+      z-index: 3;
+    }
+
+    .modal-close:hover {
+      background: #a66977;
+      border-color: #a66977;
+      transform: rotate(90deg);
+    }
+
+    .modal-image-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid var(--modal-glow, var(--gold));
+      background: #04060d;
+    }
+
+    .modal-image-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .modal-wish {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 0.96rem;
+      line-height: 1.5;
+      color: #e2e8f0;
+      padding: 0 6px;
+      min-height: 46px;
+    }
+
+    .modal-footer {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 4px 2px;
+    }
+
+    .modal-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--gold);
+      opacity: 0.9;
+    }
+
+    /* Модальное окно ввода пароля для админа */
+    #admin-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(1, 2, 6, 0.9);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+
+    #admin-modal.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .admin-card {
+      position: relative;
+      width: 100%;
+      max-width: 360px;
+      border-radius: 22px;
+      background: rgba(7, 9, 18, 0.98);
+      border: 1px solid rgba(163, 142, 199, 0.28);
+      padding: 26px 22px 22px;
+      text-align: center;
+      box-shadow: 0 24px 65px rgba(0, 0, 0, 0.85);
+      transform: scale(0.94) translateY(10px);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #admin-modal.open .admin-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .admin-card.shake {
+      animation: adminShake 0.4s ease;
+    }
+
+    @keyframes adminShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-7px); }
+      80% { transform: translateX(7px); }
+    }
+
+    .admin-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 6px;
+    }
+
+    .admin-subtitle {
+      font-size: 0.82rem;
+      color: #94a3b8;
+      margin-bottom: 18px;
+    }
+
+    .admin-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(2, 3, 8, 0.92);
+      color: #f8fafc;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      text-align: center;
+      letter-spacing: 0.16em;
+      outline: none;
+    }
+
+    .admin-input:focus {
+      border-color: var(--purple);
+    }
+
+    .admin-error {
+      min-height: 20px;
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--red);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .admin-submit {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(163, 142, 199, 0.4);
+      background: linear-gradient(90deg, rgba(163, 142, 199, 0.24), rgba(123, 163, 196, 0.24));
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .admin-submit:hover {
+      background: linear-gradient(90deg, rgba(163, 142, 199, 0.4), rgba(123, 163, 196, 0.4));
+    }
+  </style>
+</head>
+<body>
+  <canvas id="ambient-canvas"></canvas>
+  <div id="tree-bg-glow"></div>
+  <div id="three-container"></div>
+
+  <button id="admin-btn" title="Открыть ёлку досрочно">Для админа</button>
+
+  <div id="scene-hud">
+    <div class="hud-title">2027.exe // Cyber Christmas</div>
+    <div class="hud-hint">Вращай ёлку · Найди своё фото · Нажми на шар</div>
+  </div>
+
+  <div id="wish-subtitles" aria-live="polite">
+    <span class="wish-sub-text" id="wish-sub-text">Загружаем новогодние пожелания...</span>
+  </div>
+
+  <section id="countdown-screen">
+    <div class="badge">Loading happiness...</div>
+    <h1 class="countdown-title">Happy New Year 2027</h1>
+    <p class="countdown-subtitle">New beginnings... скоро откроется наш праздничный мир</p>
+
+    <div class="timer-grid">
+      <div class="time-card">
+        <div class="time-value" id="cd-days">00</div>
+        <div class="time-label">Дней</div>
+      </div>
+      <div class="time-card">
+        <div class="time-value" id="cd-hours">00</div>
+        <div class="time-label">Часов</div>
+      </div>
+      <div class="time-card">
+        <div class="time-value" id="cd-minutes">00</div>
+        <div class="time-label">Минут</div>
+      </div>
+      <div class="time-card">
+        <div class="time-value" id="cd-seconds">00</div>
+        <div class="time-label">Секунд</div>
+      </div>
+    </div>
+
+    <div class="timezone-note">01.01.2027 00:00:00 · Бишкек (UTC+6)</div>
+  </section>
+
+  <!-- Вступление с печатающимся текстом -->
+  <section id="intro-screen" aria-label="Вступление">
+    <div class="intro-quote-wrap">
+      <p class="intro-quote"><span id="intro-typed"></span><span id="intro-cursor" class="typing-cursor"></span></p>
+    </div>
+    <button id="open-memories-btn" class="intro-btn">Открыть наши воспоминания</button>
+  </section>
+
+  <div id="photo-modal" role="dialog" aria-modal="true">
+    <div class="modal-card" id="modal-card">
+      <button class="modal-close" id="modal-close" aria-label="Закрыть">&times;</button>
+      <div class="modal-image-wrap">
+        <img id="modal-img" src="" alt="Новогоднее фото" />
+      </div>
+      <p class="modal-wish" id="modal-wish"></p>
+      <div class="modal-footer">
+        <span class="modal-tag" id="modal-tag"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+    <div class="admin-card" id="admin-card">
+      <button class="modal-close" id="admin-close" aria-label="Закрыть">&times;</button>
+      <h2 class="admin-title" id="admin-modal-title">access.admin()</h2>
+      <p class="admin-subtitle">Введите пароль для раннего доступа к 3D-ёлке</p>
+      <form id="admin-form" autocomplete="off">
+        <input
+          type="password"
+          id="admin-password-input"
+          class="admin-input"
+          placeholder="••••"
+          aria-label="Пароль администратора"
+        />
+        <div class="admin-error" id="admin-error"></div>
+        <button type="submit" class="admin-submit">Войти</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="scene-actions">
+    <button class="ctrl-btn gold" id="firework-btn" title="Запустить салют" aria-label="Запустить салют">
+      <span>✨</span>
+      <span class="ctrl-label-hide-sm">Салют</span>
+    </button>
+    <button class="ctrl-btn" id="rotate-toggle" title="Пауза / вращение ёлки" aria-label="Пауза вращения">
+      <span id="rotate-icon">⟳</span>
+    </button>
+  </div>
+
+  <div id="music-panel" aria-live="polite">
+    <span id="music-status">♪ 2027 ambient</span>
+    <input
+      type="range"
+      id="volume-slider"
+      min="0"
+      max="100"
+      value="44"
+      title="Громкость музыки"
+      aria-label="Громкость музыки"
+    />
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. НАСТРОЙКИ И БЛАГОРОДНАЯ ПАЛИТРА
+    // =========================================================
+    const ADMIN_PASSWORD = "2027";
+    const PALETTE = ['#c98695', '#a38ec7', '#6ca693', '#d9bd82', '#7ba3c4'];
+
+    // Гармоничные, не кислотные цвета для игрушек (шампань, пыльная роза, сапфир, аметист, шалфей, бронза)
+    const ORNAMENT_PALETTE = [
+      '#d9bd82', // шампань / тёплое золото
+      '#c77f8e', // пыльная роза
+      '#6fa39a', // приглушённый шалфей
+      '#8d83bf', // мягкий аметист
+      '#7199b8', // дымчатый сапфир
+      '#c99672', // тёплая медь / бронза
+      '#a892b5', // лаванда
+      '#82a896'  // эвкалипт
+    ];
+
+    const TARGET_DATE_MS = new Date('2027-01-01T00:00:00+06:00').getTime();
+    const FRIEND_COUNT = 18;
+    const BG_TRACK = 'music/track1.mp3';
+    const AUTO_FRIEND_MUSIC = true;
+    const DEFAULT_VOLUME = 0.44;
+    const INTRO_TEXT = '«Каждый год оставляет после себя воспоминания.\nНекоторые из них хочется сохранить навсегда...»';
+
+    const FRIEND_WISHES = {
+      1:  'Пусть 2027 год принесёт минимум багов в делах и максимум тёплых моментов!',
+      2:  'Желаю, чтобы каждый день нового года радовал неожиданными приятными событиями!',
+      3:  'Пусть все смелые идеи успешно скомпилируются в реальность в 2027 году!',
+      4:  'Больше ярких встреч, искреннего смеха и поводов гордиться собой!',
+      5:  'Пусть этот год станет временем лёгких решений, классных людей и больших побед!',
+      6:  'Желаю, чтобы настроение всегда было на максимуме, а усталость обходила стороной!',
+      7:  'Пусть в 2027-м сбудутся даже те желания, о которых ты пока никому не говорил!',
+      8:  'Тепла, уюта, вдохновения и бесконечного запаса хороших новостей!',
+      9:  'Пусть рядом всегда будут свои люди, с которыми легко и молчать, и смеяться!',
+      10: 'Желаю крутых путешествий, вкусного кофе и удачи во всех начинаниях!',
+      11: 'Пусть каждый новый месяц 2027-го будет лучше предыдущего!',
+      12: 'Меньше дедлайнов, больше свободных вечеров и крутых камбэков!',
+      13: 'Пусть удача в 2027-м прокает чаще, чем хотелось бы!',
+      14: 'Здоровья, спокойствия в голове и повода улыбаться с самого утра!',
+      15: 'Пусть всё задуманное заходит с первого раза и без лишних нервов!',
+      16: 'Ярких кадров, классной музыки и людей, ради которых хочется выходить из дома!',
+      17: 'Пусть 2027-й откроет двери туда, куда ты давно хотел попасть!',
+      18: 'Оставайся собой, береги своих и лови только лучшие моменты!'
+    };
+
+    const COMMON_WISH = 'Пусть наша дружба и в 2027 году остаётся такой же яркой, тёплой и настоящей!';
+    const CODE_SYMBOLS = ['{ }', '</>', '=>', '&&', '01', '2027.exe', 'Happy New Year', 'zxc?', 'qwe?'];
+    const SUBTITLE_WISHES = Object.values(FRIEND_WISHES);
+
+    let introShown = false;
+    let treeStarted = false;
+    let musicController = null;
+    let autoRotateTree = true;
+    let triggerFireworkBurst = null;
+
+    // =========================================================
+    // 2. ОПТИМИЗИРОВАННЫЙ ФОНОВЫЙ СНЕГ И САЛЮТ
+    // =========================================================
+    (function initAmbientCanvas() {
+      const canvas = document.getElementById('ambient-canvas');
+      const ctx = canvas.getContext('2d', { alpha: true });
+      let width = canvas.width = window.innerWidth;
+      let height = canvas.height = window.innerHeight;
+      const isMobile = width < 640;
+
+      const snowflakes = Array.from({ length: isMobile ? 18 : 30 }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.6 + 0.5,
+        vy: Math.random() * 0.5 + 0.18,
+        vx: (Math.random() - 0.5) * 0.24,
+        alpha: Math.random() * 0.32 + 0.12
+      }));
+
+      const floaters = Array.from({ length: isMobile ? 5 : 9 }, (_, i) => ({
+        text: CODE_SYMBOLS[i % CODE_SYMBOLS.length],
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.16,
+        vy: -Math.random() * 0.18 - 0.05,
+        size: Math.random() * 3 + 11,
+        color: PALETTE[i % PALETTE.length],
+        phase: Math.random() * Math.PI * 2,
+        speed: Math.random() * 0.008 + 0.004
+      }));
+
+      const sparks = [];
+      function spawnBurst(cx, cy, count = 28) {
+        const baseColor = ORNAMENT_PALETTE[Math.floor(Math.random() * ORNAMENT_PALETTE.length)];
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.22;
+          const speed = 1.4 + Math.random() * 3.8;
+          sparks.push({
+            x: cx, y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 0.5,
+            life: 1,
+            decay: 0.015 + Math.random() * 0.012,
+            size: 1.5 + Math.random() * 1.8,
+            color: i % 3 === 0 ? '#f1e4c3' : baseColor
+          });
+        }
+      }
+
+      triggerFireworkBurst = (count = 2) => {
+        for (let i = 0; i < count; i++) {
+          setTimeout(() => {
+            spawnBurst(
+              width * (0.2 + Math.random() * 0.6),
+              height * (0.16 + Math.random() * 0.34),
+              isMobile ? 22 : 34
+            );
+          }, i * 260);
+        }
+      };
+
+      window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      function render() {
+        ctx.clearRect(0, 0, width, height);
+
+        for (let i = 0; i < snowflakes.length; i++) {
+          const s = snowflakes[i];
+          s.x += s.vx;
+          s.y += s.vy;
+          if (s.y > height + 5) { s.y = -5; s.x = Math.random() * width; }
+          if (s.x > width + 5) s.x = -5;
+          if (s.x < -5) s.x = width + 5;
+
+          ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < floaters.length; i++) {
+          const f = floaters[i];
+          f.x += f.vx;
+          f.y += f.vy;
+          f.phase += f.speed;
+          if (f.y < -30) { f.y = height + 30; f.x = Math.random() * width; }
+          if (f.x < -80) f.x = width + 80;
+          if (f.x > width + 80) f.x = -80;
+
+          const opacity = Math.max(0, Math.sin(f.phase)) * 0.14;
+          if (opacity > 0.01) {
+            ctx.font = `600 ${f.size}px "JetBrains Mono", monospace`;
+            ctx.fillStyle = f.color;
+            ctx.globalAlpha = opacity;
+            ctx.fillText(f.text, f.x, f.y);
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const p = sparks[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.04;
+          p.vx *= 0.985;
+          p.life -= p.decay;
+          if (p.life <= 0) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        requestAnimationFrame(render);
+      }
+      render();
+    })();
+
+    // =========================================================
+    // 3. ОТСЧЁТ, ПЕЧАТАЮЩЕЕСЯ ВСТУПЛЕНИЕ И АДМИН
+    // =========================================================
+    const countdownScreen = document.getElementById('countdown-screen');
+    const introScreen = document.getElementById('intro-screen');
+    const introTyped = document.getElementById('intro-typed');
+    const introCursor = document.getElementById('intro-cursor');
+    const openMemoriesBtn = document.getElementById('open-memories-btn');
+    const threeContainer = document.getElementById('three-container');
+    const sceneHud = document.getElementById('scene-hud');
+    const sceneActions = document.getElementById('scene-actions');
+    const wishSubtitles = document.getElementById('wish-subtitles');
+    const wishSubText = document.getElementById('wish-sub-text');
+    const adminBtn = document.getElementById('admin-btn');
+
+    const elDays = document.getElementById('cd-days');
+    const elHours = document.getElementById('cd-hours');
+    const elMinutes = document.getElementById('cd-minutes');
+    const elSeconds = document.getElementById('cd-seconds');
+
+    function startWishSubtitles() {
+      let idx = Math.floor(Math.random() * SUBTITLE_WISHES.length);
+      wishSubText.textContent = SUBTITLE_WISHES[idx];
+      wishSubtitles.classList.add('visible');
+
+      setInterval(() => {
+        wishSubText.classList.add('fading');
+        setTimeout(() => {
+          idx = (idx + 1) % SUBTITLE_WISHES.length;
+          wishSubText.textContent = SUBTITLE_WISHES[idx];
+          wishSubText.classList.remove('fading');
+        }, 550);
+      }, 4800);
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function runTypewriter() {
+      let i = 0;
+      introTyped.textContent = '';
+      function step() {
+        if (i < INTRO_TEXT.length) {
+          introTyped.textContent += INTRO_TEXT[i];
+          const ch = INTRO_TEXT[i];
+          i++;
+          let delay = 48;
+          if (ch === '.' || ch === '\n') delay = 320;
+          else if (ch === ',') delay = 180;
+          setTimeout(step, delay);
+        } else {
+          setTimeout(() => {
+            introCursor.classList.add('hidden');
+            openMemoriesBtn.classList.add('ready');
+          }, 350);
+        }
+      }
+      setTimeout(step, 450);
+    }
+
+    function showIntroScreen() {
+      if (introShown || treeStarted) return;
+      introShown = true;
+      countdownScreen.classList.add('hidden');
+      adminBtn.style.display = 'none';
+      introScreen.classList.add('visible');
+      runTypewriter();
+    }
+
+    function openMainScene(autoStartMusic = true) {
+      if (treeStarted) return;
+      treeStarted = true;
+      introScreen.classList.remove('visible');
+      if (autoStartMusic && musicController) musicController.start();
+
+      // Запускаем сцену чуть раньше завершения fade-out заставки для максимально плавного перехода
+      setTimeout(() => {
+        initThreeTree();
+        threeContainer.classList.add('visible');
+        document.getElementById('tree-bg-glow').classList.add('visible');
+        sceneHud.classList.add('visible');
+        sceneActions.classList.add('visible');
+        startWishSubtitles();
+        if (triggerFireworkBurst) triggerFireworkBurst(2);
+      }, 280);
+    }
+
+    openMemoriesBtn.addEventListener('click', () => openMainScene(true));
+
+    function updateCountdown() {
+      const diff = TARGET_DATE_MS - Date.now();
+      if (diff <= 0) {
+        showIntroScreen();
+        return;
+      }
+      elDays.textContent = pad(Math.floor(diff / 86400000));
+      elHours.textContent = pad(Math.floor((diff / 3600000) % 24));
+      elMinutes.textContent = pad(Math.floor((diff / 60000) % 60));
+      elSeconds.textContent = pad(Math.floor((diff / 1000) % 60));
+    }
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+
+    document.getElementById('firework-btn').addEventListener('click', () => {
+      if (triggerFireworkBurst) triggerFireworkBurst(2);
+    });
+    const rotateToggle = document.getElementById('rotate-toggle');
+    const rotateIcon = document.getElementById('rotate-icon');
+    rotateToggle.addEventListener('click', () => {
+      autoRotateTree = !autoRotateTree;
+      rotateToggle.classList.toggle('active', !autoRotateTree);
+      rotateIcon.textContent = autoRotateTree ? '⟳' : '❚❚';
+    });
+
+    const adminModal = document.getElementById('admin-modal');
+    const adminCard = document.getElementById('admin-card');
+    const adminClose = document.getElementById('admin-close');
+    const adminForm = document.getElementById('admin-form');
+    const adminInput = document.getElementById('admin-password-input');
+    const adminError = document.getElementById('admin-error');
+    const adminSubmit = adminForm.querySelector('.admin-submit');
+
+    function openAdminModal() {
+      adminError.textContent = '';
+      adminInput.value = '';
+      adminModal.classList.add('open');
+      setTimeout(() => adminInput.focus(), 120);
+    }
+
+    function closeAdminModal() {
+      adminModal.classList.remove('open');
+      adminError.textContent = '';
+    }
+
+    function handleAdminLogin(e) {
+      if (e) e.preventDefault();
+      if ((adminInput.value || '').trim() === String(ADMIN_PASSWORD).trim()) {
+        closeAdminModal();
+        showIntroScreen();
+      } else {
+        adminError.textContent = 'Неверный пароль. Попробуй ещё раз!';
+        adminCard.classList.remove('shake');
+        void adminCard.offsetWidth;
+        adminCard.classList.add('shake');
+        adminInput.select();
+      }
+    }
+
+    adminBtn.addEventListener('click', openAdminModal);
+    adminClose.addEventListener('click', closeAdminModal);
+    adminModal.addEventListener('click', (e) => { if (e.target === adminModal) closeAdminModal(); });
+    adminForm.addEventListener('submit', handleAdminLogin);
+    adminSubmit.addEventListener('click', handleAdminLogin);
+    adminInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdminLogin(e); });
+
+    // =========================================================
+    // 4. FALLBACK-ТЕКСТУРЫ НА CANVAS
+    // =========================================================
+    function createFallbackCanvas(label, colorHex, isCommon = false) {
+      const size = 256; // уменьшено с 512 для экономии видеопамяти на телефонах
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size / 2);
+      grad.addColorStop(0, '#1e293b');
+      grad.addColorStop(0.68, '#0b0f1c');
+      grad.addColorStop(1, colorHex);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.strokeStyle = colorHex;
+      ctx.lineWidth = isCommon ? 10 : 7;
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2 - 14, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = isCommon
+        ? '700 54px "JetBrains Mono", monospace'
+        : '700 46px "JetBrains Mono", monospace';
+      ctx.fillText(label, size / 2, size / 2 - 6);
+
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
+      ctx.font = '600 14px "JetBrains Mono", monospace';
+      ctx.fillText(isCommon ? 'COMMON PHOTO' : 'PHOTO.JPG', size / 2, size / 2 + 38);
+
+      return canvas;
+    }
+
+    // =========================================================
+    // 5. МОДАЛЬНОЕ ОКНО ФОТОГРАФИЙ
+    // =========================================================
+    const modal = document.getElementById('photo-modal');
+    const modalCard = document.getElementById('modal-card');
+    const modalImg = document.getElementById('modal-img');
+    const modalWish = document.getElementById('modal-wish');
+    const modalTag = document.getElementById('modal-tag');
+    const modalClose = document.getElementById('modal-close');
+
+    function openPhotoModal(item) {
+      modalCard.style.setProperty('--modal-glow', item.color);
+      modalImg.src = item.displaySrc;
+      modalWish.textContent = item.isCommon ? COMMON_WISH : (FRIEND_WISHES[item.friendIndex] || '');
+      modalTag.textContent = item.isCommon
+        ? '★ 2027 // Вместе'
+        : `❄ #${item.friendIndex} · Happy New Year 2027`;
+      modal.classList.add('open');
+
+      if (musicController && AUTO_FRIEND_MUSIC && !item.isCommon && item.friendIndex) {
+        musicController.playFriendTrack(`music/friend${item.friendIndex}.mp3`, `♪ #${item.friendIndex}`);
+      } else if (musicController && item.isCommon) {
+        musicController.restoreBackgroundTrack();
+      }
+    }
+
+    function closePhotoModal() {
+      if (!modal.classList.contains('open')) return;
+      modal.classList.remove('open');
+      if (musicController) musicController.restoreBackgroundTrack();
+    }
+
+    modalClose.addEventListener('click', closePhotoModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closePhotoModal(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (modal.classList.contains('open')) closePhotoModal();
+        if (adminModal.classList.contains('open')) closeAdminModal();
+      }
+    });
+
+    // =========================================================
+    // 6. ОПТИМИЗИРОВАННАЯ 3D-ЁЛКА С ПОЯВЛЕНИЕМ ИГРУШЕК СНИЗУ ВВЕРХ
+    // =========================================================
+    function initThreeTree() {
+      const width = threeContainer.clientWidth || window.innerWidth;
+      const height = threeContainer.clientHeight || window.innerHeight;
+      const isMobile = width < 640 || height > width;
+      const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(isMobile ? 54 : 48, width / height, 0.1, 100);
+      camera.position.set(0, isMobile ? 4.2 : 4.4, isMobile ? 17.5 : 14.2);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isMobile,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      threeContainer.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.enablePan = false;
+      controls.minDistance = isMobile ? 6.2 : 5.5;
+      controls.maxDistance = isMobile ? 24 : 21;
+      controls.minPolarAngle = Math.PI * 0.16;
+      controls.maxPolarAngle = Math.PI * 0.56;
+      controls.target.set(0, isMobile ? 3.55 : 3.2, 0);
+      controls.update();
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      const topLight = new THREE.PointLight(0xd9bd82, 1.25, 26);
+      topLight.position.set(0, 8.8, 2);
+      scene.add(topLight);
+      const sideLight = new THREE.PointLight(0x8d83bf, 0.85, 20);
+      sideLight.position.set(-6, 3.8, 5);
+      scene.add(sideLight);
+
+      const treeGroup = new THREE.Group();
+      scene.add(treeGroup);
+
+      const baseGroup = new THREE.Group();
+      baseGroup.position.y = -0.5;
+      treeGroup.add(baseGroup);
+
+      const snowFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(4.6, 48),
+        new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0, emissive: 0x1e293b, emissiveIntensity: 0.2,
+          roughness: 0.92, metalness: 0.05, transparent: true, opacity: 0.3
+        })
+      );
+      snowFloor.rotation.x = -Math.PI / 2;
+      snowFloor.position.y = -0.01;
+      baseGroup.add(snowFloor);
+
+      const outerRing = new THREE.Mesh(
+        new THREE.RingGeometry(4.55, 4.7, 48),
+        new THREE.MeshBasicMaterial({ color: 0x7199b8, side: THREE.DoubleSide, transparent: true, opacity: 0.28 })
+      );
+      outerRing.rotation.x = -Math.PI / 2;
+      outerRing.position.y = 0.02;
+      baseGroup.add(outerRing);
+
+      const innerRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.65, 2.76, 48),
+        new THREE.MeshBasicMaterial({ color: 0xd9bd82, side: THREE.DoubleSide, transparent: true, opacity: 0.26 })
+      );
+      innerRing.rotation.x = -Math.PI / 2;
+      innerRing.position.y = 0.03;
+      baseGroup.add(innerRing);
+
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.48, 1.65, 12),
+        new THREE.MeshStandardMaterial({ color: 0x453224, emissive: 0x3b281a, emissiveIntensity: 0.18, roughness: 0.85 })
+      );
+      trunk.position.y = 0.32;
+      treeGroup.add(trunk);
+
+      // Частицы хвои (оптимальный баланс красоты и скорости)
+      const particleCount = isMobile ? 1650 : 3000;
+      const positions = new Float32Array(particleCount * 3);
+      const colors = new Float32Array(particleCount * 3);
+      const pinePalette = [
+        new THREE.Color('#14352d'),
+        new THREE.Color('#1e4d42'),
+        new THREE.Color('#2d6a5b'),
+        new THREE.Color('#478072'),
+        new THREE.Color('#5f8f86')
+      ];
+      const sparkGold = new THREE.Color('#d9bd82');
+      const sparkRose = new THREE.Color('#c77f8e');
+
+      const tierCount = 9;
+      for (let i = 0; i < particleCount; i++) {
+        const tierT = (i % tierCount) / (tierCount - 1);
+        const localT = Math.random();
+        const y = 0.75 + tierT * 5.7 + localT * 0.9;
+        const baseMaxR = (1 - (y - 0.75) / 6.8) * 3.55 + 0.12;
+        const r = Math.max(0.08, baseMaxR * (1 + Math.sin(localT * Math.PI) * 0.2) * (0.48 + Math.random() * 0.52));
+        const angle = Math.random() * Math.PI * 2;
+
+        positions[i * 3] = Math.cos(angle) * r;
+        positions[i * 3 + 1] = y;
+        positions[i * 3 + 2] = Math.sin(angle) * r;
+
+        const rnd = Math.random();
+        const c = rnd > 0.955 ? sparkGold : (rnd > 0.925 ? sparkRose : pinePalette[Math.floor(Math.random() * pinePalette.length)]);
+        colors[i * 3] = c.r;
+        colors[i * 3 + 1] = c.g;
+        colors[i * 3 + 2] = c.b;
+      }
+
+      const pineGeo = new THREE.BufferGeometry();
+      pineGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      pineGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      treeGroup.add(new THREE.Points(pineGeo, new THREE.PointsMaterial({
+        size: isMobile ? 0.17 : 0.145,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.82,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })));
+
+      function createSpiralGarland(phaseOffset, colorA, colorB) {
+        const count = isMobile ? 130 : 190;
+        const gPos = new Float32Array(count * 3);
+        const gCol = new Float32Array(count * 3);
+        const curvePts = [];
+        const cA = new THREE.Color(colorA);
+        const cB = new THREE.Color(colorB);
+
+        for (let i = 0; i < count; i++) {
+          const t = i / (count - 1);
+          const y = 0.8 + t * 6.45;
+          const r = (1 - t) * 3.45 + 0.18;
+          const angle = t * Math.PI * 11 + phaseOffset;
+          const x = Math.cos(angle) * r;
+          const z = Math.sin(angle) * r;
+          gPos[i * 3] = x; gPos[i * 3 + 1] = y; gPos[i * 3 + 2] = z;
+          curvePts.push(new THREE.Vector3(x, y, z));
+          const c = i % 2 === 0 ? cA : cB;
+          gCol[i * 3] = c.r; gCol[i * 3 + 1] = c.g; gCol[i * 3 + 2] = c.b;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+        const mat = new THREE.PointsMaterial({
+          size: isMobile ? 0.24 : 0.21,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        treeGroup.add(new THREE.Points(geo, mat));
+        treeGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(curvePts),
+          new THREE.LineBasicMaterial({ color: colorA, transparent: true, opacity: 0.22 })
+        ));
+        return mat;
+      }
+
+      const garlandMat1 = createSpiralGarland(0, '#c77f8e', '#d9bd82');
+      const garlandMat2 = createSpiralGarland(Math.PI, '#7199b8', '#a892b5');
+
+      // 3D-снег (лёгкий и плавный)
+      const snowCount = isMobile ? 75 : 140;
+      const sPos = new Float32Array(snowCount * 3);
+      const sSpeed = new Float32Array(snowCount);
+      for (let i = 0; i < snowCount; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const r = 1.4 + Math.random() * 5.2;
+        sPos[i * 3] = Math.cos(angle) * r;
+        sPos[i * 3 + 1] = Math.random() * 9.2 - 0.5;
+        sPos[i * 3 + 2] = Math.sin(angle) * r;
+        sSpeed[i] = 0.009 + Math.random() * 0.01;
+      }
+      const snowGeo = new THREE.BufferGeometry();
+      snowGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+      const snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: isMobile ? 0.075 : 0.065,
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false
+      }));
+      scene.add(snowPoints);
+
+      // Подарки
+      const giftSpecs = [
+        { x: -1.7, z: 1.5, s: 0.72, color: 0x8f5664, ribbon: 0xd9bd82, ry: 0.4 },
+        { x: 1.8, z: 1.35, s: 0.85, color: 0x6f5e8a, ribbon: 0x8eb1cc, ry: -0.35 },
+        { x: -0.6, z: -1.9, s: 0.65, color: 0x527491, ribbon: 0xd9bd82, ry: 0.8 },
+        { x: 1.55, z: -1.45, s: 0.7, color: 0x457364, ribbon: 0xc77f8e, ry: 0.2 }
+      ];
+      for (const g of giftSpecs) {
+        const boxGroup = new THREE.Group();
+        boxGroup.position.set(g.x, -0.5 + g.s / 2, g.z);
+        boxGroup.rotation.y = g.ry;
+        boxGroup.add(new THREE.Mesh(
+          new THREE.BoxGeometry(g.s, g.s, g.s),
+          new THREE.MeshStandardMaterial({ color: g.color, roughness: 0.55, metalness: 0.2 })
+        ));
+        const rMat = new THREE.MeshBasicMaterial({ color: g.ribbon });
+        boxGroup.add(
+          new THREE.Mesh(new THREE.BoxGeometry(g.s + 0.03, g.s + 0.03, g.s * 0.15), rMat),
+          new THREE.Mesh(new THREE.BoxGeometry(g.s * 0.15, g.s + 0.03, g.s + 0.03), rMat)
+        );
+        treeGroup.add(boxGroup);
+      }
+
+      // Игрушки с плавным появлением снизу вверх
+      const interactiveMeshes = [];
+      const loader = new THREE.TextureLoader();
+
+      function createOrnament({ path, fallbackLabel, color, position, radius, isCommon = false, friendIndex = null, revealDelay = 0 }) {
+        const fallbackCanvas = createFallbackCanvas(fallbackLabel, color, isCommon);
+        const fallbackTexture = new THREE.CanvasTexture(fallbackCanvas);
+        const data = {
+          color, isCommon, friendIndex,
+          displaySrc: fallbackCanvas.toDataURL('image/png')
+        };
+
+        const group = new THREE.Group();
+        group.position.copy(position);
+        group.scale.setScalar(0.001); // старт с нуля для анимации появления снизу вверх
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(radius + 0.04, isCommon ? 0.062 : 0.042, 10, 28),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 })
+        );
+        group.add(ring);
+
+        const halo = new THREE.Mesh(
+          new THREE.TorusGeometry(radius + 0.08, isCommon ? 0.022 : 0.016, 8, 28),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending })
+        );
+        group.add(halo);
+
+        const discMat = new THREE.MeshBasicMaterial({ map: fallbackTexture, side: THREE.DoubleSide });
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), discMat);
+        disc.userData = data;
+        group.add(disc);
+
+        const basePath = path.replace(/\.[^.]+$/, '');
+        const extensions = ['.jpg', '.jpeg', '.png', '.webp'];
+        const tryLoadExtension = (idx) => {
+          if (idx >= extensions.length) return;
+          const candidatePath = `${basePath}${extensions[idx]}`;
+          loader.load(
+            candidatePath,
+            (tex) => {
+              tex.encoding = THREE.sRGBEncoding;
+              tex.minFilter = THREE.LinearFilter;
+              discMat.map = tex;
+              discMat.needsUpdate = true;
+              data.displaySrc = candidatePath;
+            },
+            undefined,
+            () => tryLoadExtension(idx + 1)
+          );
+        };
+        tryLoadExtension(0);
+
+        treeGroup.add(group);
+        interactiveMeshes.push({
+          mesh: disc,
+          group,
+          ring,
+          halo,
+          baseScale: 0.001,
+          phase: Math.random() * Math.PI * 2,
+          revealDelay
+        });
+      }
+
+      const goldenAngle = 2.3999632297;
+      for (let i = 0; i < FRIEND_COUNT; i++) {
+        const t = i / (FRIEND_COUNT - 1);
+        const y = 1.25 + t * 5.05;
+        const r = (1 - t * 0.78) * 3.55 + 0.38;
+        const angle = i * goldenAngle;
+
+        createOrnament({
+          path: `photos/friend${i + 1}.jpg`,
+          fallbackLabel: `#${i + 1}`,
+          color: ORNAMENT_PALETTE[i % ORNAMENT_PALETTE.length],
+          position: new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r),
+          radius: isMobile ? 0.5 : 0.44,
+          isCommon: false,
+          friendIndex: i + 1,
+          revealDelay: 0.45 + t * 2.4 // плавно снизу вверх
+        });
+      }
+
+      createOrnament({
+        path: 'photos/common.jpg',
+        fallbackLabel: '2027',
+        color: '#d9bd82',
+        position: new THREE.Vector3(0, 7.8, 0),
+        radius: isMobile ? 0.78 : 0.72,
+        isCommon: true,
+        revealDelay: 3.1 // верхний шар появляется последним
+      });
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2(-999, -999);
+      const meshList = interactiveMeshes.map(item => item.mesh);
+      let hoveredItem = null;
+      let pointerDownPos = { x: 0, y: 0 };
+      let lastHoverCheck = 0;
+
+      function updatePointer(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      if (!isTouch) {
+        renderer.domElement.addEventListener('pointermove', (e) => {
+          updatePointer(e.clientX, e.clientY);
+          const now = performance.now();
+          if (now - lastHoverCheck > 50) {
+            lastHoverCheck = now;
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(meshList, false);
+            hoveredItem = hits.length > 0 ? hits[0].object : null;
+            renderer.domElement.style.cursor = hoveredItem ? 'pointer' : 'grab';
+          }
+        }, { passive: true });
+      }
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+        updatePointer(e.clientX, e.clientY);
+      }, { passive: true });
+
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 8) return;
+        updatePointer(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(meshList, false);
+        if (hits.length > 0) {
+          openPhotoModal(hits[0].object.userData);
+          if (triggerFireworkBurst && Math.random() > 0.5) triggerFireworkBurst(1);
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        const w = threeContainer.clientWidth || window.innerWidth;
+        const h = threeContainer.clientHeight || window.innerHeight;
+        camera.aspect = w / h;
+        camera.fov = (w < 640 || h > w) ? 54 : 48;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const elapsed = clock.getElapsedTime();
+
+        if (autoRotateTree) {
+          treeGroup.rotation.y += 0.0026;
+          baseGroup.rotation.y -= 0.0036;
+        }
+        treeGroup.position.y = Math.sin(elapsed * 0.85) * 0.06;
+
+        const sArr = snowGeo.attributes.position.array;
+        for (let i = 0; i < snowCount; i++) {
+          const i3 = i * 3;
+          sArr[i3 + 1] -= sSpeed[i];
+          if (sArr[i3 + 1] < -0.5) sArr[i3 + 1] = 8.7;
+        }
+        snowGeo.attributes.position.needsUpdate = true;
+        snowPoints.rotation.y += 0.0006;
+
+        garlandMat1.opacity = 0.58 + Math.sin(elapsed * 3.2) * 0.16;
+        garlandMat2.opacity = 0.58 + Math.cos(elapsed * 2.8) * 0.16;
+
+        for (let i = 0; i < interactiveMeshes.length; i++) {
+          const item = interactiveMeshes[i];
+          if (item.mesh.userData.isCommon) {
+            item.group.rotation.y += 0.011;
+          } else {
+            item.group.lookAt(0, item.group.position.y, 0);
+            item.group.rotateY(Math.PI);
+          }
+
+          // Плавное появление снизу вверх
+          const revealProgress = Math.max(0, Math.min(1, (elapsed - item.revealDelay) / 0.85));
+          const easedReveal = 1 - Math.pow(1 - revealProgress, 3); // cubic ease-out
+
+          const pulse = 1 + Math.sin(elapsed * 2.2 + item.phase) * 0.028;
+          const isHovered = item.mesh === hoveredItem;
+          const targetScale = easedReveal * (isHovered ? 1.24 : pulse);
+          item.baseScale += (targetScale - item.baseScale) * 0.14;
+          item.group.scale.setScalar(Math.max(0.001, item.baseScale));
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // =========================================================
+    // 7. МУЗЫКА И МИКШЕР ГРОМКОСТИ
+    // =========================================================
+    (function initMusicPlayer() {
+      const bgAudio = new Audio(BG_TRACK);
+      bgAudio.loop = true;
+      bgAudio.volume = DEFAULT_VOLUME;
+
+      const friendAudio = new Audio();
+      friendAudio.loop = true;
+      friendAudio.volume = DEFAULT_VOLUME;
+
+      let customTrackActive = false;
+      let wantsBgMusic = false;
+      let bgSavedTime = 0;
+
+      const panelEl = document.getElementById('music-panel');
+      const statusEl = document.getElementById('music-status');
+      const volumeSlider = document.getElementById('volume-slider');
+
+      volumeSlider.value = Math.round(DEFAULT_VOLUME * 100);
+      volumeSlider.addEventListener('input', (e) => {
+        const vol = Number(e.target.value) / 100;
+        bgAudio.volume = vol;
+        friendAudio.volume = vol;
+      });
+
+      function updateStatus(text, visible = true) {
+        statusEl.textContent = text;
+        panelEl.classList.toggle('visible', visible);
+      }
+
+      function resumeBg() {
+        if (!wantsBgMusic) return;
+        if (bgSavedTime > 0 && Math.abs(bgAudio.currentTime - bgSavedTime) > 0.2) {
+          try { bgAudio.currentTime = bgSavedTime; } catch (e) {}
+        }
+        bgAudio.play()
+          .then(() => updateStatus('♪ 2027 ambient', true))
+          .catch(() => updateStatus('♪ нажми для звука', true));
+      }
+
+      window.addEventListener('pointerdown', () => {
+        if (treeStarted && wantsBgMusic && !customTrackActive && bgAudio.paused) resumeBg();
+      }, { passive: true });
+
+      musicController = {
+        start() {
+          wantsBgMusic = true;
+          customTrackActive = false;
+          resumeBg();
+        },
+        playFriendTrack(src, labelText = '♪ трек') {
+          if (!customTrackActive) bgSavedTime = bgAudio.currentTime || 0;
+          customTrackActive = true;
+          bgAudio.pause();
+          friendAudio.src = src;
+          friendAudio.currentTime = 0;
+          friendAudio.play()
+            .then(() => updateStatus(labelText, true))
+            .catch(() => { customTrackActive = false; resumeBg(); });
+        },
+        restoreBackgroundTrack() {
+          if (!customTrackActive) return;
+          customTrackActive = false;
+          friendAudio.pause();
+          friendAudio.currentTime = 0;
+          resumeBg();
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
