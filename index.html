@@ -1551,10 +1551,23 @@
           const candidatePath = `${basePath}${extensions[idx]}`;
           loader.load(
             candidatePath,
-            (tex) => {
-              tex.encoding = THREE.sRGBEncoding;
-              tex.minFilter = THREE.LinearFilter;
-              discMat.map = tex;
+(tex) => {
+              // Обрезаем картинку по центру в квадрат (как object-fit: cover)
+              const img = tex.image;
+              const side = Math.min(img.width, img.height);
+              const sx = (img.width - side) / 2;
+              const sy = (img.height - side) / 2;
+
+              const cropCanvas = document.createElement('canvas');
+              cropCanvas.width = 256;
+              cropCanvas.height = 256;
+              cropCanvas.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+
+              const croppedTex = new THREE.CanvasTexture(cropCanvas);
+              croppedTex.encoding = THREE.sRGBEncoding;
+              croppedTex.minFilter = THREE.LinearFilter;
+
+              discMat.map = croppedTex;
               discMat.needsUpdate = true;
               data.displaySrc = candidatePath;
             },
