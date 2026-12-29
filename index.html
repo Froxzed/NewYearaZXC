@@ -1656,16 +1656,44 @@
         disc.userData = data;
         group.add(disc);
 
+function makeCoverSquareCanvas(img, outSize = 512) {
+          const canvas = document.createElement('canvas');
+          canvas.width = outSize;
+          canvas.height = outSize;
+          const ctx = canvas.getContext('2d');
+
+          const iw = img.naturalWidth || img.width;
+          const ih = img.naturalHeight || img.height;
+          if (!iw || !ih) return null;
+
+          const side = Math.min(iw, ih);
+          const sx = (iw - side) / 2;
+          const sy = (ih - side) / 2;
+
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, outSize, outSize);
+          return canvas;
+        }
+
         const basePath = path.replace(/\.[^.]+$/, '');
         const extensions = ['.jpg', '.jpeg', '.png', '.webp'];
+        const imgLoader = new THREE.ImageLoader();
+
         const tryLoadExtension = (idx) => {
           if (idx >= extensions.length) return;
           const candidatePath = `${basePath}${extensions[idx]}`;
-          loader.load(
+          imgLoader.load(
             candidatePath,
-            (tex) => {
+            (img) => {
+              const squareCanvas = makeCoverSquareCanvas(img, 512);
+              if (!squareCanvas) return;
+
+              const tex = new THREE.CanvasTexture(squareCanvas);
               tex.encoding = THREE.sRGBEncoding;
-              tex.minFilter = THREE.LinearFilter;
+              tex.needsUpdate = true;
+
+              if (discMat.map && discMat.map !== fallbackTexture) {
+                discMat.map.dispose();
+              }
               discMat.map = tex;
               discMat.needsUpdate = true;
               data.displaySrc = candidatePath;
